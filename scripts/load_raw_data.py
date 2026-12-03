@@ -44,20 +44,22 @@ def ingest_csv_to_raw(file_name, table_name, engine, chunk_size=50000):
     print(f"Iniciando ingesta masiva de '{file_path}' en 'raw.{table_name}'...")
 
     try:
-        first_chunk = True
+        # Eliminar tabla previa con CASCADE para liberar dependencias de vistas dbt (staging)
+        with engine.begin() as connection:
+            connection.execute(text(f"DROP TABLE IF EXISTS raw.{table_name} CASCADE;"))
+
         for chunk in pd.read_csv(file_path, chunksize=chunk_size):
             chunk["_ingested_at"] = datetime.now()
-            mode = "replace" if first_chunk else "append"
 
+            # Al haber ejecutado DROP CASCADE previamente, todos los lotes usan 'append'
             chunk.to_sql(
                 name=table_name,
                 con=engine,
                 schema="raw",
-                if_exists=mode,
+                if_exists="append",
                 index=False
             )
 
-            first_chunk = False
             print(f"Lote procesado para la tabla 'raw.{table_name}'...")
 
         print(f"Tabla 'raw.{table_name}' ingestada correctamente por completo.")
