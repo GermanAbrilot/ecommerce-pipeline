@@ -17,6 +17,7 @@ logs/
 *.log
 dbt_ecommerce/target/
 dbt_ecommerce/dbt_packages/
+data/*.csv
 
 # Archivos basura del sistema operativo
 .DS_Store
