@@ -16,14 +16,14 @@ default_args = {
 with DAG(
     dag_id='ecommerce_end_to_end_pipeline',
     default_args=default_args,
-    description='Pipeline completo de E-Commerce: Ingesta Raw -> dbt Run -> dbt Test',
+    description='Pipeline completo de E-Commerce:  task_generate_data -> Ingesta Raw -> dbt Run -> dbt Test',
     schedule_interval='@daily',              # Se ejecuta una vez al día
     start_date=datetime(2026, 1, 1),
     catchup=False,                           # No ejecuta fechas pasadas acumuladas
     tags=['ecommerce', 'dbt', 'postgres', 'portfolio'],
 ) as dag:
     
-    # NUEVA TAREA: Generar medio millón de registros falsos
+    # Tarea: Generar medio millón de registros falsos
     task_generate_data = BashOperator(
         task_id='generate_fake_transactions',
         bash_command='python /opt/airflow/scripts/generate_fake_data.py'
@@ -48,4 +48,4 @@ with DAG(
 
     # Definición de dependencias (Flujo de ejecución)
     # Ingesta -> Transformación -> Pruebas de Calidad
-    task_ingest_raw >> task_dbt_run >> task_dbt_test
+    task_generate_data >> task_ingest_raw >> task_dbt_run >> task_dbt_test
