@@ -7,61 +7,9 @@
 ![dbt](https://img.shields.io/badge/dbt--core-1.7+-orange)
 ![Apache Airflow](https://img.shields.io/badge/Apache_Airflow-2.8-teal)
 ![Docker](https://img.shields.io/badge/Docker_Compose-Supported-blue)
+[![Power BI](https://img.shields.io/badge/Power%20BI-Star%20Schema-F2C811?logo=powerbi&logoColor=black)](https://powerbi.microsoft.com/)
 
-End-to-end **Data Engineering pipeline** diseñado para ingerir, transformar, validar y orquestar datos transaccionales de una plataforma de E-Commerce a escala.
-
-El proyecto implementa una arquitectura por capas basada en el enfoque **Medallion Architecture**, utilizando **PostgreSQL como Data Warehouse**, **Python con Faker para simulación de datos masivos**, **dbt para transformación y calidad de datos** y **Apache Airflow para la orquestación**.
-
-La capa analítica se estructura mediante un **Star Schema**, preparando los datos para consumo analítico y herramientas de Business Intelligence (BI).
-
----
-
-## Objetivo del Proyecto
-
-Simular un pipeline de datos utilizado en un entorno productivo de E-Commerce, cubriendo los desafíos reales de la ingeniería de datos moderna:
-
-* Generación y procesamiento de volúmenes masivos de datos sintéticos (500,000+ registros).
-* Ingesta optimizada mediante control de memoria RAM (*Chunking*).
-* Almacenamiento de datos en una capa RAW con diseño idempotente.
-* Limpieza, estandarización y modelado dimensional (Star Schema) mediante dbt.
-* Validación automática de calidad de datos (*dbt Tests*).
-* Orquestación robusta del pipeline mediante Apache Airflow.
-* Containerización completa de la infraestructura mediante Docker Compose.
-
----
-
-##  Estructura del Proyecto
-
-```text
-ecommerce-pipeline/
-│
-├── dags/
-│   └── ecommerce_etl_dag.py
-│
-├── dbt_ecommerce/
-│   ├── models/
-│   │   ├── staging/
-│   │   └── marts/
-│   │
-│   ├── tests/
-│   ├── macros/
-│   ├── dbt_project.yml
-│   └── profiles.yml
-│
-├── scripts/
-│   ├── generate_fake_data.py
-│   └── load_raw_data.py
-│
-├── data/
-│   └── raw_transactions.csv
-│
-├── docker-compose.yml
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
-
-```
+Pipeline de Ingeniería de Datos *end-to-end* completamente contenerizado que ingesta, modela, valida y visualiza **500.000 órdenes de e-commerce** (con estacionalidad y distribuciones de negocio realistas) bajo una **Arquitectura Medallion (Bronze, Silver, Gold)** y un **Esquema Estrella (Kimball)** consumido en Power BI.
 
 ---
 
@@ -83,7 +31,7 @@ ecommerce-pipeline/
              ┌──────────────────────────────┐
              │         RAW Layer            │
              │         PostgreSQL           │
-             │         Schema: raw          │
+             │       Schema: raw_data       │
              └──────────────┬───────────────┘
                             │
                             ▼
@@ -96,7 +44,7 @@ ecommerce-pipeline/
              ┌──────────────────────────────┐
              │        STAGING Layer         │
              │          PostgreSQL          │
-             │       Schema: staging        │
+             │   Schema: analytics_staging  │
              └──────────────┬───────────────┘
                             │
                             ▼
@@ -109,7 +57,7 @@ ecommerce-pipeline/
              ┌──────────────────────────────┐
              │         MARTS Layer          │
              │          PostgreSQL          │
-             │      Schema: analytics       │
+             │    Schema: analytics_marts   │
              │                              │
              │         Star Schema          │
              └──────────────────────────────┘
@@ -120,17 +68,20 @@ ecommerce-pipeline/
                      │ Apache Airflow  │
                      │   DAG Workflow  │
                      └─────────────────┘
-
 ```
 
 ---
 
-##  Simulación de Datos Masivos & Rendimiento
+##  Decisiones Clave de Ingeniería
 
-Para validar el comportamiento del pipeline ante escenarios de alto volumen, el proyecto incorpora un script generador basado en **Faker** capaz de simular **500,000 registros transaccionales**.
+* **Generación Sintética con Lógica de Negocio Realista:** En lugar de distribuciones uniformes aleatorias, el generador aplica pesos probabilísticos (`random.choices`) para modelar estacionalidad mensual, jerarquía de precios por categoría y tasas operativas reales (~80% órdenes completadas, ~11,5% canceladas/reembolsadas).
 
-* **Optimización de Memoria:** La ingesta masiva implementa lectura y escritura por bloques (*chunks* de 10,000 a 50,000 filas) utilizando Pandas, evitando la saturación de la memoria RAM del contenedor.
-* **Idempotencia:** El script de ingesta automatiza la limpieza previa de tablas (`DROP TABLE IF EXISTS`) antes de cada carga por lotes, garantizando que reejecuciones del DAG no generen registros duplicados.
+* **Idempotencia y Gestión de Dependencias en PostgreSQL:** Las cargas a la capa Bronze utilizan truncado/reemplazo controlado con `CASCADE` para evitar bloqueos por vistas dependientes en dbt al re-ejecutar el DAG completo.
+
+* **Modelado Dimensional Pragmático (Kimball Star Schema):** Capa Gold (`analytics_marts`): Construida alrededor de hechos transaccionales y dimensiones conformadas (`dim_customers, dim_products, dim_calendario`).
+
+* **Capa Semántica (Power BI):** Para la vista ejecutiva (v1), se implementó un esquema estrella puro centrado en `fct_orders` conectado mediante relaciones 1:* unidireccionales hacia `dim_customers` y `dim_calendario`. 
+
 
 ---
 
@@ -147,6 +98,31 @@ Para validar el comportamiento del pipeline ante escenarios de alto volumen, el 
 | **Apache Airflow 2.8** | Orquestación y gestión de dependencias del DAG |
 | **Docker / Compose** | Containerización y aislamiento de entornos |
 | **Git / GitHub** | Control de versiones (Feature Branch Workflow) |
+| **Power BI / DAX** | Modelado semántico Star Schema y visualización ejecutiva |
+	
+
+---
+## Resultados y Visualización (Power BI)
+
+<img width="1181" height="666" alt="executive_dashboard" src="https://github.com/user-attachments/assets/808f9b24-7764-41a0-9d1d-6e9607c1a29e" />
+
+El tablero ejecutivo consolida los indicadores financieros y operativos del negocio sobre el universo de 500.000 órdenes:
+
+* **Ventas Netas:** $249,17 mill. (calculado exclusivamente sobre órdenes con estado COMPLETED).
+
+* **Órdenes Completadas:** 400.172 (80,03% de efectividad operativa).
+
+* **Ticket Promedio:** $622,65 por orden completada.
+
+* **Unidades Vendidas:** 759.594 ítems entregados.
+
+* **Tasa de Cancelación y Reembolso:** 11,46%.
+
+**Modelo Dimensional en Power BI (Star Schema)**
+
+Relaciones limpias de uno a muchos (1:*) con dirección de filtro única desde las dimensiones hacia la tabla de hechos:
+<img width="1014" height="648" alt="star_schema_model" src="https://github.com/user-attachments/assets/bb2e3511-54bc-4fe8-b2da-2d7e920c700d" />
+
 
 ---
 
@@ -156,16 +132,15 @@ Para validar el comportamiento del pipeline ante escenarios de alto volumen, el 
 
 * Docker Desktop instalado y en ejecución.
 * Git.
+* Power BI Desktop (opcional, para abrir `powerbi/ecommerce_dashboard.pbix`).
 
 ---
 
-### 1. Clonar el repositorio y cambiar a la rama de desarrollo
+### 1. Clonar el repositorio 
 
 ```bash
-git clone [https://github.com/GermanAbrilot/ecommerce-pipeline.git](https://github.com/GermanAbrilot/ecommerce-pipeline.git)
+git clone https://github.com/GermanAbrilot/ecommerce-pipeline.git
 cd ecommerce-pipeline
-git checkout -b feature/data-generator-500k
-
 ```
 
 ### 2. Configurar variables de entorno
@@ -191,7 +166,8 @@ docker compose up -d --build
 * **Transformaciones y modelado** en Staging y Marts con `dbt run`.
 * **Validación de calidad** con `dbt test`.
 
-
+### 5. Conectar Power BI
+Abre `powerbi/ecommerce_dashboard.pbix` y haz clic en Actualizar `(Refresh)` apuntando a `localhost:5433` (base de datos ecommerce_dw).
 
 ---
 
@@ -209,7 +185,7 @@ docker exec -it airflow_standalone dbt test --project-dir /opt/airflow/dbt_ecomm
 ##  Autor
 
 * **Germán Abrilot**
-* [GitHub Profile](https://www.google.com/search?q=https://github.com/GermanAbrilot)
+* [GitHub Profile](https://github.com/GermanAbrilot)
 * [LinkedIn](https://www.linkedin.com/in/german-dev/)
 
 
